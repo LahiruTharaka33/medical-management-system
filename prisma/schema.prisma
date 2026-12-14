@@ -16,6 +16,8 @@ model User {
   accessGroupId String?
   accessGroup   AccessGroup? @relation(fields: [accessGroupId], references: [id], onDelete: SetNull)
   patients      Patient[]    @relation("CreatedPatients")
+  doctorSessions  MedicalSession[] @relation("DoctorSessions")
+  createdSessions MedicalSession[] @relation("CreatedSessions")
 }
 
 model AccessGroup {
@@ -25,6 +27,7 @@ model AccessGroup {
   description String?
   users         User[]
   patients      Patient[]
+  medicalSessions MedicalSession[]
   medicines     Medicine[]
   medicineTypes MedicineType[]
   medicineUnits MedicineUnit[]
@@ -169,3 +172,24 @@ model ChronicIllnessHistory {
   @@index([section])
 }
 
+
+model MedicalSession {
+  id               String       @id @default(uuid())
+  sessionId        String
+  description      String?
+  doctorId         String
+  doctor           User         @relation("DoctorSessions", fields: [doctorId], references: [id], onDelete: Restrict)
+  date             String       // YYYY-MM-DD
+  startTime        String       // HH:mm
+  endTime          String       // HH:mm
+  noOfAppointments Int
+  accessGroupId    String
+  accessGroup      AccessGroup  @relation(fields: [accessGroupId], references: [id], onDelete: Cascade)
+  createdById      String
+  createdBy        User         @relation("CreatedSessions", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([sessionId, accessGroupId])
+  @@index([accessGroupId])
+}
