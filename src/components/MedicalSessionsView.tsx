@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
     MedicalSessionData,
     DoctorOption,
@@ -61,6 +62,7 @@ export default function MedicalSessionsView({
     initialSessions: MedicalSessionData[];
     doctors: DoctorOption[];
 }) {
+    const router = useRouter();
     const [sessions, setSessions] = useState<MedicalSessionData[]>(initialSessions);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingSession, setEditingSession] = useState<MedicalSessionData | null>(null);
@@ -119,6 +121,10 @@ export default function MedicalSessionsView({
         setDialogOpen(true);
     };
 
+    const openPreview = (s: MedicalSessionData) => {
+        if (s.id) router.push(`/medical-sessions/${s.id}`);
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (filteredSessions.length === 0) return;
         if (e.key === 'ArrowDown') {
@@ -130,7 +136,7 @@ export default function MedicalSessionsView({
         } else if (e.key === 'Enter') {
             e.preventDefault();
             const selected = filteredSessions[selectedIndex];
-            if (selected) openEditDialog(selected);
+            if (selected) openPreview(selected);
         }
     };
 
@@ -197,7 +203,7 @@ export default function MedicalSessionsView({
                             </div>
                             <div className="flex gap-1 ml-3">
                                 <kbd className="hidden sm:inline-block rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">Enter</kbd>
-                                <span className="text-xs text-slate-400 ml-1">to edit</span>
+                                <span className="text-xs text-slate-400 ml-1">to open</span>
                             </div>
                             <button
                                 onClick={openCreateDialog}
@@ -242,7 +248,7 @@ export default function MedicalSessionsView({
                                         return (
                                             <tr
                                                 key={s.id}
-                                                onClick={() => openEditDialog(s)}
+                                                onClick={() => openPreview(s)}
                                                 className={`transition-colors cursor-pointer group ${isSelected
                                                     ? 'bg-teal-50 dark:bg-teal-900/30 ring-1 ring-inset ring-teal-500/50'
                                                     : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'

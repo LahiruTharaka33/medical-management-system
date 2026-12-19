@@ -169,6 +169,7 @@ const MedicalSessionDialog = ({ open, onClose, session, doctors, onSaveSingle, o
                         <label className={labelClass}>Description</label>
                         <textarea
                             name="description"
+                            required
                             rows={2}
                             value={form.description}
                             onChange={handleChange}

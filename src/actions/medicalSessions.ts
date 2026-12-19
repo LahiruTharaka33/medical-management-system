@@ -48,8 +48,9 @@ function isValidDate(value: string) {
     return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value
 }
 
-function validateCommon(data: { sessionId: string; startTime: string; endTime: string; noOfAppointments: number }) {
+function validateCommon(data: { sessionId: string; description?: string | null; startTime: string; endTime: string; noOfAppointments: number }) {
     if (!data.sessionId?.trim()) return 'Session ID is required'
+    if (!data.description?.trim()) return 'Description is required'
     if (!TIME_RE.test(data.startTime) || !TIME_RE.test(data.endTime)) return 'Start time and end time are required'
     if (data.endTime <= data.startTime) return 'End time must be after start time'
     if (!Number.isInteger(data.noOfAppointments) || data.noOfAppointments < 1) {
@@ -109,6 +110,33 @@ export async function getMedicalSessions() {
     } catch (error) {
         console.error('Error fetching medical sessions:', error)
         return { success: false, error: 'Failed to fetch medical sessions' }
+    }
+}
+
+export async function getMedicalSessionById(id: string) {
+    try {
+        const user = await getCurrentUser()
+
+        if (!user.accessGroupId) {
+            return { success: false, error: 'You do not have permission to view sessions.' }
+        }
+
+        const session = await prisma.medicalSession.findUnique({
+            where: { id },
+            include: { doctor: { select: { name: true } } },
+        })
+
+        if (!session) {
+            return { success: false, error: 'Session not found' }
+        }
+        if (session.accessGroupId !== user.accessGroupId) {
+            return { success: false, error: 'You do not have permission to view this session' }
+        }
+
+        return { success: true, data: toData(session) }
+    } catch (error) {
+        console.error('Error fetching medical session:', error)
+        return { success: false, error: 'Failed to fetch session' }
     }
 }
 
