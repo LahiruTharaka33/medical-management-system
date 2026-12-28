@@ -16,7 +16,11 @@ export type MedicalSessionData = {
     startTime: string // HH:mm
     endTime: string // HH:mm
     noOfAppointments: number
+    status?: SessionStatus
+    currentNumber?: number
 }
+
+export type SessionStatus = 'NOT_STARTED' | 'ONGOING' | 'STOPPED'
 
 export type DoctorOption = { id: string; name: string }
 
@@ -48,8 +52,9 @@ function isValidDate(value: string) {
     return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value
 }
 
-function validateCommon(data: { sessionId: string; startTime: string; endTime: string; noOfAppointments: number }) {
+function validateCommon(data: { sessionId: string; description?: string | null; startTime: string; endTime: string; noOfAppointments: number }) {
     if (!data.sessionId?.trim()) return 'Session ID is required'
+    if (!data.description?.trim()) return 'Description is required'
     if (!TIME_RE.test(data.startTime) || !TIME_RE.test(data.endTime)) return 'Start time and end time are required'
     if (data.endTime <= data.startTime) return 'End time must be after start time'
     if (!Number.isInteger(data.noOfAppointments) || data.noOfAppointments < 1) {
@@ -89,6 +94,8 @@ function toData(s: any): MedicalSessionData {
         startTime: s.startTime,
         endTime: s.endTime,
         noOfAppointments: s.noOfAppointments,
+        status: s.status as SessionStatus,
+        currentNumber: s.currentNumber,
     }
 }
 
@@ -109,6 +116,33 @@ export async function getMedicalSessions() {
     } catch (error) {
         console.error('Error fetching medical sessions:', error)
         return { success: false, error: 'Failed to fetch medical sessions' }
+    }
+}
+
+export async function getMedicalSessionById(id: string) {
+    try {
+        const user = await getCurrentUser()
+
+        if (!user.accessGroupId) {
+            return { success: false, error: 'You do not have permission to view sessions.' }
+        }
+
+        const session = await prisma.medicalSession.findUnique({
+            where: { id },
+            include: { doctor: { select: { name: true } } },
+        })
+
+        if (!session) {
+            return { success: false, error: 'Session not found' }
+        }
+        if (session.accessGroupId !== user.accessGroupId) {
+            return { success: false, error: 'You do not have permission to view this session' }
+        }
+
+        return { success: true, data: toData(session) }
+    } catch (error) {
+        console.error('Error fetching medical session:', error)
+        return { success: false, error: 'Failed to fetch session' }
     }
 }
 
@@ -264,6 +298,10 @@ export async function updateMedicalSession(data: MedicalSessionData) {
             return { success: false, error: 'Selected doctor is not in your access group' }
         }
 
+        if (existing.status === 'ONGOING' && data.noOfAppointments < existing.currentNumber) {
+            return { success: false, error: `This session is at patient ${existing.currentNumber}. No. of appointments cannot be lower.` }
+        }
+
         // Session ID is fixed after creation (like NIC on the patients page).
         const session = await prisma.medicalSession.update({
             where: { id: data.id },
@@ -304,5 +342,105 @@ export async function deleteMedicalSession(id: string) {
     } catch (error) {
         console.error('Error deleting medical session:', error)
         return { success: false, error: 'Failed to delete session' }
+    }
+}
+
+// Loads a session the current user may change, or an error result.
+async function getOwnedSession(id: string) {
+    const user = await getCurrentUser()
+
+    if (!user.accessGroupId) {
+        return { error: 'You do not have permission to change sessions.' as const }
+    }
+
+    const session = await prisma.medicalSession.findUnique({ where: { id } })
+    if (!session) return { error: 'Session not found' as const }
+    if (session.accessGroupId !== user.accessGroupId) {
+        return { error: 'You do not have permission to change this session' as const }
+    }
+    return { session }
+}
+
+// NOT_STARTED -> ONGOING, patient number 1. A stopped session cannot be restarted.
+export async function startMedicalSession(id: string) {
+    try {
+        const found = await getOwnedSession(id)
+        if ('error' in found) return { success: false, error: found.error }
+
+        if (found.session.status !== 'NOT_STARTED') {
+            return { success: false, error: 'This session has already been started.' }
+        }
+
+        const res = await prisma.medicalSession.updateMany({
+            where: { id, status: 'NOT_STARTED' },
+            data: { status: 'ONGOING', currentNumber: 1 },
+        })
+        if (res.count === 0) return { success: false, error: 'This session has already been started.' }
+
+        revalidatePath('/medical-sessions')
+        revalidatePath(`/medical-sessions/${id}`)
+        return { success: true }
+    } catch (error) {
+        console.error('Error starting medical session:', error)
+        return { success: false, error: 'Failed to start session' }
+    }
+}
+
+// ONGOING -> STOPPED. The current number is kept.
+export async function stopMedicalSession(id: string) {
+    try {
+        const found = await getOwnedSession(id)
+        if ('error' in found) return { success: false, error: found.error }
+
+        if (found.session.status !== 'ONGOING') {
+            return { success: false, error: 'This session is not ongoing.' }
+        }
+
+        const res = await prisma.medicalSession.updateMany({
+            where: { id, status: 'ONGOING' },
+            data: { status: 'STOPPED' },
+        })
+        if (res.count === 0) return { success: false, error: 'This session is not ongoing.' }
+
+        revalidatePath('/medical-sessions')
+        revalidatePath(`/medical-sessions/${id}`)
+        return { success: true }
+    } catch (error) {
+        console.error('Error stopping medical session:', error)
+        return { success: false, error: 'Failed to stop session' }
+    }
+}
+
+// Moves the current patient number by one, within 1..noOfAppointments, while ONGOING.
+export async function changeCurrentNumber(id: string, direction: 'next' | 'prev') {
+    try {
+        const found = await getOwnedSession(id)
+        if ('error' in found) return { success: false, error: found.error }
+        const { session } = found
+
+        if (session.status !== 'ONGOING') {
+            return { success: false, error: 'This session is not ongoing.' }
+        }
+
+        const target = direction === 'next' ? session.currentNumber + 1 : session.currentNumber - 1
+        if (target < 1 || target > session.noOfAppointments) {
+            return { success: true, currentNumber: session.currentNumber }
+        }
+
+        // Only applies if nobody else moved the number in the meantime.
+        const res = await prisma.medicalSession.updateMany({
+            where: { id, status: 'ONGOING', currentNumber: session.currentNumber },
+            data: { currentNumber: target },
+        })
+        if (res.count === 0) {
+            const fresh = await prisma.medicalSession.findUnique({ where: { id }, select: { currentNumber: true } })
+            return { success: true, currentNumber: fresh?.currentNumber ?? session.currentNumber }
+        }
+
+        revalidatePath(`/medical-sessions/${id}`)
+        return { success: true, currentNumber: target }
+    } catch (error) {
+        console.error('Error changing current number:', error)
+        return { success: false, error: 'Failed to change patient number' }
     }
 }

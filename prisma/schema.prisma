@@ -183,6 +183,8 @@ model MedicalSession {
   startTime        String       // HH:mm
   endTime          String       // HH:mm
   noOfAppointments Int
+  status           String       @default("NOT_STARTED") // NOT_STARTED | ONGOING | STOPPED
+  currentNumber    Int          @default(0)
   accessGroupId    String
   accessGroup      AccessGroup  @relation(fields: [accessGroupId], references: [id], onDelete: Cascade)
   createdById      String

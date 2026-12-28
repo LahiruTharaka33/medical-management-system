@@ -9,9 +9,12 @@ type ConfirmDeleteDialogProps = {
     message?: string
     onConfirm: () => void
     onCancel: () => void
+    confirmLabel?: string
+    busyLabel?: string
+    confirmClassName?: string
 }
 
-export default function ConfirmDeleteDialog({ open, isDeleting, title = 'Delete Record', message = 'This action cannot be undone. Continue?', onConfirm, onCancel }: ConfirmDeleteDialogProps) {
+export default function ConfirmDeleteDialog({ open, isDeleting, title = 'Delete Record', message = 'This action cannot be undone. Continue?', onConfirm, onCancel, confirmLabel = 'Delete', busyLabel = 'Deleting...', confirmClassName = 'bg-rose-600 hover:bg-rose-700' }: ConfirmDeleteDialogProps) {
     // Handle Escape key to cancel
     useEffect(() => {
         if (!open) return
@@ -55,9 +58,9 @@ export default function ConfirmDeleteDialog({ open, isDeleting, title = 'Delete 
                         type="button"
                         onClick={onConfirm}
                         disabled={isDeleting}
-                        className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700 transition-colors disabled:opacity-50"
+                        className={`rounded-md px-3 py-1.5 text-sm font-medium text-white transition-colors disabled:opacity-50 ${confirmClassName}`}
                     >
-                        {isDeleting ? 'Deleting...' : 'Delete'}
+                        {isDeleting ? busyLabel : confirmLabel}
                     </button>
                 </div>
             </div>
