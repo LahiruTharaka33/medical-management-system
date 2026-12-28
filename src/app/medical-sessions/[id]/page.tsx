@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Sidebar from "@/components/Sidebar";
-import MedicalSessionHeader from "@/components/MedicalSessionHeader";
+import MedicalSessionPreview from "@/components/MedicalSessionPreview";
 import { getMedicalSessionById } from "@/actions/medicalSessions";
 
 const ChevronLeftIcon = () => (
@@ -47,15 +47,7 @@ export default async function MedicalSessionPreviewPage({ params }: { params: Pr
                         Back to Medical Sessions
                     </Link>
 
-                    {/* Header */}
-                    <div className="fade-in-up">
-                        <MedicalSessionHeader session={session} />
-                    </div>
-
-                    {/* Content area: session functions will be added here later */}
-                    <div className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-sm text-slate-400">
-                        Session details and functions will appear here.
-                    </div>
+                    <MedicalSessionPreview session={session} />
                 </div>
             </div>
         </div>

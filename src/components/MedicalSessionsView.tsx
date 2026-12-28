@@ -255,7 +255,15 @@ export default function MedicalSessionsView({
                                                     }`}
                                             >
                                                 <td className={`${cell} text-slate-600 dark:text-slate-400 font-mono`}>
-                                                    <Highlight text={s.sessionId} query={searchQuery} />
+                                                    <div className="flex items-center gap-2">
+                                                        <Highlight text={s.sessionId} query={searchQuery} />
+                                                        {s.status === 'ONGOING' && (
+                                                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-sans text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-800">
+                                                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                                                Ongoing
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </td>
                                                 <td className={`${cell} text-slate-600 dark:text-slate-400 truncate max-w-xs ${hideable}`} title={s.description || ''}>
                                                     {s.description ? <Highlight text={s.description} query={searchQuery} /> : '-'}

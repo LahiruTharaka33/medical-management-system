@@ -1,10 +1,36 @@
 import React from 'react';
-import { MedicalSessionData } from '@/actions/medicalSessions';
+import { MedicalSessionData, SessionStatus } from '@/actions/medicalSessions';
 
 const pill =
     'inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-sm font-medium dark:bg-slate-700 dark:text-slate-300';
 
-export default function MedicalSessionHeader({ session }: { session: MedicalSessionData }) {
+export function StatusBadge({ status }: { status: SessionStatus }) {
+    if (status === 'ONGOING') {
+        return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-sm font-medium ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-800">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                Ongoing
+            </span>
+        );
+    }
+    const label = status === 'STOPPED' ? 'Stopped' : 'Not started';
+    return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-sm font-medium dark:bg-slate-700 dark:text-slate-400">
+            <span className="h-2 w-2 rounded-full bg-slate-400" />
+            {label}
+        </span>
+    );
+}
+
+export default function MedicalSessionHeader({
+    session,
+    status,
+    actions,
+}: {
+    session: MedicalSessionData;
+    status: SessionStatus;
+    actions?: React.ReactNode;
+}) {
     // Older sessions may have no description; fall back to the Session ID.
     const title = session.description?.trim() || session.sessionId;
 
@@ -20,9 +46,12 @@ export default function MedicalSessionHeader({ session }: { session: MedicalSess
 
                 {/* Info */}
                 <div className="flex-1 text-center md:text-left">
-                    <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white mb-2">
-                        {title}
-                    </h1>
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mb-2">
+                        <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white">
+                            {title}
+                        </h1>
+                        <StatusBadge status={status} />
+                    </div>
 
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
                         <span className={`${pill} font-mono`}>Session ID: {session.sessionId}</span>
@@ -33,6 +62,8 @@ export default function MedicalSessionHeader({ session }: { session: MedicalSess
                         <span className={pill}>Appointments: {session.noOfAppointments}</span>
                     </div>
                 </div>
+
+                {actions && <div className="shrink-0">{actions}</div>}
             </div>
         </div>
     );
